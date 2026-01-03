@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zaman Takip</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<!-- PWA manifest gömülü icon ile -->
+<link rel="manifest" href='data:application/manifest+json,{"name":"Zaman Takip","short_name":"ZamanTakip","start_url":"./index.html","display":"standalone","background_color":"#121212","theme_color":"#121212","icons":[{"src":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAv0lEQVR4Xu3VMQ0AAAgDoNv/57S2m6aN0zUQEYyAgIC0K5J4YYbBBjYgODi9AgICyBgICws7eBAwMCw3ICg4MDAyM+AQMDAsL4HAgLC8gODgYwMDAwMDA8BAwMDAsLkHBw8n4wMDAt7eDgwMDAwMDAwMCwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDALH6Amg0KiKDCmEAAAAASUVORK5CYII=","sizes":"128x128","type":"image/png"}]}'>
+<meta name="theme-color" content="#121212">
+
+<style>
+:root{
+  --bg:#121212;
+  --panel:#1e1e1e;
+  --text:#f1f1f1;
+  --muted:#aaa;
+  --btn:#3399ff;
+}
+body.light{
+  --bg:#f2f4f7;
+  --panel:#ffffff;
+  --text:#222;
+  --muted:#666;
+  --btn:#007bff;
+}
+body{
+  margin:0;
+  font-family:Inter,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+}
+.screen{
+  display:none;
+  min-height:100vh;
+  align-items:center;
+  justify-content:center;
+}
+.screen.active{display:flex}
+.panel{
+  width:100%;
+  max-width:520px;
+  background:var(--panel);
+  border-radius:18px;
+  padding:22px;
+}
+h3{text-align:center;margin-bottom:18px}
+button{cursor:pointer;font-family:inherit}
+
+.menu-btn,.calc,.pdf-btn{
+  width:100%;
+  padding:14px;
+  border:none;
+  border-radius:14px;
+  background:var(--btn);
+  color:#fff;
+  margin-top:14px;
+}
+
+.back{
+  background:none;
+  border:none;
+  color:var(--muted);
+  margin-bottom:10px;
+}
+
+/* FORM */
+.form-group{margin-bottom:14px}
+label{font-size:12px;color:var(--muted);margin-bottom:6px;display:block}
+
+.date-row,.time-row{
+  display:grid;
+  grid-template-columns:80px 1fr;
+  gap:10px;
+  align-items:center;
+}
+.date-row input{
+  width:160px;
+  padding:8px;
+  border-radius:10px;
+  border:1px solid #ccc;
+}
+.time-select{
+  display:flex;
+  gap:6px;
+  align-items:center;
+}
+.time-select select{
+  width:70px;
+  padding:8px;
+  border-radius:10px;
+  border:1px solid #ccc;
+  text-align:center;
+}
+.time-sep{color:var(--muted)}
+
+.night{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-size:12px;
+  color:var(--muted);
+}
+
+/* TABLE */
+table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:13px;
+}
+th,td{padding:8px;border-bottom:1px solid #333}
+th{color:var(--muted);text-align:left}
+td:last-child{text-align:right}
+.delete{background:none;border:none;color:#dc3545;cursor:pointer}
+
+.summary{
+  display:flex;
+  justify-content:space-between;
+  margin-top:14px;
+  font-size:13px;
+}
+
+/* THEME */
+.theme-btn{
+  position:fixed;
+  top:18px;
+  right:22px;
+  width:42px;
+  height:42px;
+  border-radius:50%;
+  border:none;
+  background:var(--panel);
+  font-size:18px;
+}
+
+/* TOAST */
+#toast{
+  position:fixed;
+  bottom:20px;
+  left:50%;
+  transform:translateX(-50%);
+  background:#333;
+  color:#fff;
+  padding:10px 18px;
+  border-radius:12px;
+  opacity:0;
+  transition:.3s;
+}
+#toast.show{opacity:1}
+</style>
+</head>
+
+<body class="dark">
+
+<button class="theme-btn" onclick="toggleTheme()" id="themeBtn">🌙</button>
+
+<!-- MENU -->
+<div id="menu" class="screen active">
+  <div class="panel">
+    <h3>Zaman Takip</h3>
+    <button class="menu-btn" onclick="openScreen('add')">Yeni Kayıt Ekle</button>
+    <button class="menu-btn" onclick="openScreen('list')">Kayıtları Görüntüle</button>
+  </div>
+</div>
+
+<!-- ADD -->
+<div id="add" class="screen">
+  <div class="panel">
+    <button class="back" onclick="openScreen('menu')">← Geri</button>
+    <h3>Yeni Kayıt</h3>
+
+    <div class="form-group date-row">
+      <label>Tarih</label>
+      <input type="date" id="date">
+    </div>
+
+    <div class="form-group time-row">
+      <label>Başlangıç</label>
+      <div class="time-select">
+        <select id="sh"></select><span class="time-sep">:</span><select id="sm"></select>
+      </div>
+    </div>
+
+    <div class="form-group time-row">
+      <label>Bitiş</label>
+      <div class="time-select">
+        <select id="eh"></select><span class="time-sep">:</span><select id="em"></select>
+      </div>
+    </div>
+
+    <div class="form-group night">
+      <input type="checkbox" id="overnight">
+      <label for="overnight">Mesai gece yarısını geçiyor</label>
+    </div>
+
+    <button class="calc" onclick="saveRecord()">Hesapla ve Kaydet</button>
+  </div>
+</div>
+
+<!-- LIST -->
+<div id="list" class="screen">
+  <div class="panel">
+    <button class="back" onclick="openScreen('menu')">← Geri</button>
+    <h3>Kayıtlar</h3>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Gün</th>
+          <th>Süre</th>
+          <th>Tutar</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="records"></tbody>
+    </table>
+
+    <button class="pdf-btn" onclick="downloadPDF()">PDF İndir</button>
+
+    <div class="summary">
+      <div id="totalTime">0 saat</div>
+      <div id="totalMoney">0 ₺</div>
+    </div>
+  </div>
+</div>
+
+<div id="toast">Kaydedildi</div>
+
+<script>
+const rate = 2.0796296296296296;
+
+const recordsEl = document.getElementById("records");
+const totalTimeEl = document.getElementById("totalTime");
+const totalMoneyEl = document.getElementById("totalMoney");
+const themeBtn = document.getElementById("themeBtn");
+const toastEl = document.getElementById("toast");
+
+function openScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if(id==="list") render();
+}
+
+function fillTime(){
+  for(let i=0;i<24;i++){sh.innerHTML+=`<option>${i}</option>`;eh.innerHTML+=`<option>${i}</option>`}
+  for(let i=0;i<60;i++){sm.innerHTML+=`<option>${i}</option>`;em.innerHTML+=`<option>${i}</option>`}
+}
+fillTime();
+
+function saveRecord(){
+  if(!date.value) return;
+
+  let start = (+sh.value*60) + (+sm.value);
+  let end = (+eh.value*60) + (+em.value);
+
+  if(end < start){
+    if(!overnight.checked){
+      alert("Geceye sarkıyorsa işaretleyin");
+      return;
+    }
+    end += 1440;
+  }
+
+  let minutes = end - start;
+  let day = new Date(date.value).getDay();
+  let mult = (day===0 || day===6) ? 2 : 1;
+  let amount = minutes * rate * mult;
+
+  let records = JSON.parse(localStorage.getItem("records")) || [];
+  records.push({date:date.value, minutes, amount});
+  localStorage.setItem("records", JSON.stringify(records));
+
+  date.value="";
+  overnight.checked=false;
+  sh.value=sm.value=eh.value=em.value=0;
+
+  toast();
+}
+
+function render(){
+  let records = JSON.parse(localStorage.getItem("records")) || [];
+  recordsEl.innerHTML="";
+  let tm=0, tt=0;
+
+  records.forEach((r,i)=>{
+    tm+=r.minutes;
+    tt+=r.amount;
+    recordsEl.innerHTML += `
+      <tr>
+        <td>${r.date}</td>
+        <td>${Math.floor(r.minutes/60)}s ${r.minutes%60}dk</td>
+        <td>${r.amount.toFixed(2)} ₺</td>
+        <td><button class="delete" onclick="del(${i})">🗑</button></td>
+      </tr>`;
+  });
+
+  totalTimeEl.textContent = `${Math.floor(tm/60)} saat ${tm%60} dk`;
+  totalMoneyEl.textContent = `${tt.toFixed(2)} ₺`;
+}
+
+function del(i){
+  let records = JSON.parse(localStorage.getItem("records")) || [];
+  records.splice(i,1);
+  localStorage.setItem("records", JSON.stringify(records));
+  render();
+}
+
+function downloadPDF(){
+  const {jsPDF}=window.jspdf;
+  let pdf=new jsPDF();
+  let y=20;
+  pdf.text("Gün",10,10);
+  pdf.text("Süre",80,10);
+  pdf.text("Tutar",150,10);
+
+  let records = JSON.parse(localStorage.getItem("records")) || [];
+  records.forEach(r=>{
+    pdf.text(r.date,10,y);
+    pdf.text(`${Math.floor(r.minutes/60)}s ${r.minutes%60}dk`,80,y);
+    pdf.text(`${r.amount.toFixed(2)} ₺`,150,y);
+    y+=8;
+  });
+  pdf.save("kayitlar.pdf");
+}
+
+function toggleTheme(){
+  document.body.classList.toggle("light");
+  themeBtn.textContent = document.body.classList.contains("light") ? "🌞" : "🌙";
+}
+
+function toast(){
+  toastEl.classList.add("show");
+  setTimeout(()=>toastEl.classList.remove("show"),1500);
+}
+
+// Offline PWA service worker gömülü
+if('serviceWorker' in navigator){
+  const swCode = `
+    const CACHE_NAME='zaman-takip-v1';
+    const urlsToCache=['/'];
+    self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(urlsToCache)))});
+    self.addEventListener('fetch',e=>{e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)))});
+  `;
+  const blob = new Blob([swCode],{type:'text/javascript'});
+  navigator.serviceWorker.register(URL.createObjectURL(blob));
+}
+</script>
+
+</body>
+</html>
